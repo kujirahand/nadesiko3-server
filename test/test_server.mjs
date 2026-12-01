@@ -34,68 +34,72 @@ test('nadesiko3-server plugin test suite', async (t) => {
   });
 
   const server = PluginExpress['WEBサーバ起動'].fn(0, sys);
-  await serverStarted;
-  assert.ok(port > 0, `Server should start on a port greater than 0, got ${port}`);
-  assert.strictEqual(sys.__server, server);
+  let tmpDir = null;
+  try {
+    await serverStarted;
+    assert.ok(port > 0, `Server should start on a port greater than 0, got ${port}`);
+    assert.strictEqual(sys.__server, server);
 
-  // 3. Register and test GET route
-  let getCalled = false;
-  PluginExpress['WEBサーバGET時'].fn((req, res) => {
-    getCalled = true;
-    PluginExpress['WEBサーバ出力'].fn('hello from test', sys);
-  }, '/test', sys);
+    // 3. Register and test GET route
+    let getCalled = false;
+    PluginExpress['WEBサーバGET時'].fn((req, res) => {
+      getCalled = true;
+      PluginExpress['WEBサーバ出力'].fn('hello from test', sys);
+    }, '/test', sys);
 
-  const res = await fetch(`http://localhost:${port}/test`);
-  const text = await res.text();
-  assert.strictEqual(res.status, 200);
-  assert.strictEqual(text, 'hello from test');
-  assert.ok(getCalled, 'GET callback should have been called');
+    const res = await fetch(`http://localhost:${port}/test`);
+    const text = await res.text();
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(text, 'hello from test');
+    assert.ok(getCalled, 'GET callback should have been called');
 
-  // 4. Register and test POST route with JSON body
-  let postCalled = false;
-  PluginExpress['WEBサーバPOST時'].fn((req, res) => {
-    postCalled = true;
-    const postData = sys.__getSysVar('POSTデータ');
-    PluginExpress['WEBサーバ出力'].fn(JSON.stringify(postData), sys);
-  }, '/post-test', sys);
+    // 4. Register and test POST route with JSON body
+    let postCalled = false;
+    PluginExpress['WEBサーバPOST時'].fn((req, res) => {
+      postCalled = true;
+      const postData = sys.__getSysVar('POSTデータ');
+      PluginExpress['WEBサーバ出力'].fn(JSON.stringify(postData), sys);
+    }, '/post-test', sys);
 
-  const postRes = await fetch(`http://localhost:${port}/post-test`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ message: 'hello nako' })
-  });
-  const postJson = await postRes.json();
-  assert.strictEqual(postRes.status, 200);
-  assert.deepStrictEqual(postJson, { message: 'hello nako' });
-  assert.ok(postCalled, 'POST callback should have been called');
+    const postRes = await fetch(`http://localhost:${port}/post-test`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ message: 'hello nako' })
+    });
+    const postJson = await postRes.json();
+    assert.strictEqual(postRes.status, 200);
+    assert.deepStrictEqual(postJson, { message: 'hello nako' });
+    assert.ok(postCalled, 'POST callback should have been called');
 
-  // 5. Test Redirect route
-  PluginExpress['WEBサーバGET時'].fn((req, res) => {
-    PluginExpress['WEBサーバリダイレクト'].fn('/test', sys);
-  }, '/redirect-test', sys);
+    // 5. Test Redirect route
+    PluginExpress['WEBサーバGET時'].fn((req, res) => {
+      PluginExpress['WEBサーバリダイレクト'].fn('/test', sys);
+    }, '/redirect-test', sys);
 
-  const redirectRes = await fetch(`http://localhost:${port}/redirect-test`, { redirect: 'manual' });
-  assert.strictEqual(redirectRes.status, 302);
-  assert.strictEqual(redirectRes.headers.get('location'), '/test');
+    const redirectRes = await fetch(`http://localhost:${port}/redirect-test`, { redirect: 'manual' });
+    assert.strictEqual(redirectRes.status, 302);
+    assert.strictEqual(redirectRes.headers.get('location'), '/test');
 
-  // 6. Test Static file serving
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nako3-server-test-'));
-  const testFileName = 'hello-static.txt';
-  const testFileContent = 'static file test content';
-  fs.writeFileSync(path.join(tmpDir, testFileName), testFileContent);
+    // 6. Test Static file serving
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nako3-server-test-'));
+    const testFileName = 'hello-static.txt';
+    const testFileContent = 'static file test content';
+    fs.writeFileSync(path.join(tmpDir, testFileName), testFileContent);
 
-  PluginExpress['WEBサーバ静的パス指定'].fn('/static', tmpDir, sys);
+    PluginExpress['WEBサーバ静的パス指定'].fn('/static', tmpDir, sys);
 
-  const staticRes = await fetch(`http://localhost:${port}/static/${testFileName}`);
-  const staticText = await staticRes.text();
-  assert.strictEqual(staticRes.status, 200);
-  assert.strictEqual(staticText, testFileContent);
-
-  // Clean up static file setup
-  fs.rmSync(tmpDir, { recursive: true, force: true });
-
-  // 7. Close server
-  await new Promise((resolve) => server.close(resolve));
+    const staticRes = await fetch(`http://localhost:${port}/static/${testFileName}`);
+    const staticText = await staticRes.text();
+    assert.strictEqual(staticRes.status, 200);
+    assert.strictEqual(staticText, testFileContent);
+  } finally {
+    // 7. Close server (assertで失敗した場合も確実に閉じ、プロセスが残らないようにする)
+    await new Promise((resolve) => {
+      server.close(() => resolve());
+      if (typeof server.closeAllConnections === 'function') { server.closeAllConnections(); }
+    });
+    if (tmpDir) { fs.rmSync(tmpDir, { recursive: true, force: true }); }
+  }
 });

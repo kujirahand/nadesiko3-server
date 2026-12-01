@@ -55,7 +55,9 @@ const PluginExpress = {
     fn: function (portno, sys) {
       const app = express()
       const server = app.listen(portno, () => {
-        const pno = server.address().port
+        const addr = server.address()
+        if (addr == null) { return } // 起動失敗時は 'error' イベント側で処理する (Issue #9)
+        const pno = addr.port
         if (debug) {
           console.log('* [' + WEBSERVER_NAME + '] (debug)')
           console.log('| 以下のURLで起動しました。')
