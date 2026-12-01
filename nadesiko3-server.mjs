@@ -16,7 +16,7 @@ const PluginExpress = {
     value: {
       pluginName: 'nadesiko3-server', // プラグインの名前
       description: 'Webサーバー(Express)プラグイン', // 説明
-      pluginVersion: '3.6.5', // プラグインのバージョン
+      pluginVersion: '3.8.1', // プラグインのバージョン
       nakoRuntime: ['cnako'], // 対象ランタイム
       nakoVersion: '3.6.5' // 要求なでしこバージョン
     }
